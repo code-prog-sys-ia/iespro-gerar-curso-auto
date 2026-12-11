@@ -1,680 +1,949 @@
-<!-- 
+<!--
 Somente data, hora e curso - Gerador de Código
-Criao por Moisés Lobo D'Almada Alves Pereira
+Criado por Moisés Lobo D'Almada Alves Pereira
 moiseslobopvh@gmail.com
 Versão 05 - dispensa leitura de qr-code
 Otimizações na lógica e IA.
--->
 
+Versão 06
+Redesenho visual completo, no mesmo padrão institucional do validador (iespro-valid-curso-auto).
+Removida a dependência do Bootstrap (CDN); botões, alerta e modal reconstruídos com o design próprio.
+Adicionado rodapé com crédito de autoria, discreto.
+Unificada a máscara de data/hora (havia duas implementações redundantes fazendo a mesma coisa).
+Removida marcação morta: leitor de QR Code dentro do navegador, caixa de mensagem duplicada e botão de download não funcional.
+Corrigida referência a um elemento inexistente ("codigo-validacao") que gerava erro no console.
+Lógica de geração do código/QR mantida sem alterações.
+-->
 
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8" />
-<title>Gerar QR-CODE para Certificados - Iespro</title>
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<style>
-:root {
---cor-primaria: #004d40;
---cor-secundaria: #ffffff;
---cor-moises1: #e1eaf2;
---cor-moises2: #cad4de;
---cor-moises3: #b6b8bf;
---cor-moises4: #96989e;
---cor-acento: #26a69a;
---cor-erro: #c62828;
---cor-sucesso: #2e7d32;
---fundo: #95a6b8;
-}
-/* Reset básico e box-sizing */
-* {
-box-sizing: border-box;
-margin: 0;
-padding: 0;
-min-height: auto; /* Garante que a altura mínima seja automática */
-width: 100%;
-}
-body {
-font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-background-color: var(--fundo);
-background-image: linear-gradient(to bottom, var(--cor-moises3), var(--cor-moises4));
-min-height: 100vh; /* Garante que o body ocupe a altura total da viewport */
-width: 100%;
-padding: 20px;
-display: flex;
-justify-content: center;
-align-items: center; /* Centraliza o conteúdo verticalmente também */
-}
-.container {
-background-image: linear-gradient(to bottom, var(--cor-moises1), var(--cor-moises2));
-padding: 20px; /* Reduzi o padding para melhor adaptação em telas menores */
-border-radius: 15px;
-min-height: auto; /* Garante que a altura mínima seja automática */
-width: 95%; /* Ocupa 95% da largura do pai em telas menores */
-max-width: 600px; /* Largura máxima para telas maiores */
-box-shadow: 0 4px 10px rgba(240, 232, 128, 0.1);
-display: flex;
-flex-direction: column;
-gap: 15px; /* Espaçamento entre os elementos internos */
-}
-h1 {
-text-align: center;
-color: var(--cor-primaria);
-margin-bottom: 20px; /* Reduzi um pouco a margem */
-font-size: 1.8em; /* Ajuste para responsividade */
-}
-label {
-margin-top: 10px; /* Ajustei a margem */
-font-weight: bold;
-color: #333;
-display: block;
-font-size: 0.95em; /* Ajuste para responsividade */
-}
-input[type="text"] {
-width: 100%;
-padding: 10px;
-margin-top: 5px;
-border: 1px solid #ccc;
-border-radius: 8px;
-font-size: 1em;
-}
-.input-group {
-display: flex;
-align-items: center; /* Alinha verticalmente os itens */
-gap: 10px; /* Espaçamento entre o input e o botão */
-margin-top: 10px;
-}
-.input-group input[type="text"] {
-flex-grow: 1; /* O input ocupa o máximo de espaço disponível */
-}
-.btn-limpar {
-background-color: #f44336; /* Vermelho suave para indicar ação de limpar */
-color: white;
-border: none;
-border-radius: 5px;
-padding: 8px 12px;
-font-size: 0.8em;
-cursor: pointer;
-transition: background-color 0.3s ease;
-height: auto; /* Ajusta a altura ao conteúdo */
-width: auto; /* Ajusta a largura ao conteúdo */
-}
-.btn-limpar:hover {
-background-color: #d32f2f;
-}
-.btn-validar-codigo {
-background-image: linear-gradient(to bottom, #64b5f6, #42a5f5); /* Tons suaves de azul */
-color: white;
-padding: 10px 15px;
-border: none;
-border-radius: 8px;
-font-size: 15px;
-cursor: pointer;
-transition: background-image 0.3s ease; /* Transição suave do gradiente */
-margin-top: 15px; /* Adiciona um pouco de espaço acima do botão validar */
-}
-.btn-validar-codigo:hover {
-background-image: linear-gradient(to bottom, #42a5f5, #2c80d1); /* Gradiente ligeiramente mais escuro no hover */
-}
-.btn-validar-codigo:active {
-background-image: linear-gradient(to bottom, #2c80d1, #1e5e99); /* Tom ainda mais escuro ao clicar */
-}
-.valido {
-background-color: #c8e6c9;
-color: var(--cor-sucesso);
-font-weight: bold;
-padding: 15px;
-border-radius: 8px;
-white-space: pre-line;
-text-align: center; /* Centraliza o texto de validação */
-font-size: 0.9em; /* Ajuste para responsividade */
-}
-.invalido {
-background-color: #ffcdd2;
-color: var(--cor-erro);
-font-weight: bold;
-padding: 15px;
-border-radius: 8px;
-white-space: pre-line;
-text-align: center; /* Centraliza o texto de invalidação */
-font-size: 0.9em; /* Ajuste para responsividade */
-}
-/* Modal overlay */
-#myModal {
-display: none;
-position: fixed;
-top: 0;
-left: 0;
-width: 100%;
-height: 100%;
-background-color: rgba(0, 0, 0, 0.5);
-justify-content: center;
-align-items: center;
-z-index: 9999;
-}
-/* Modal content */ /* Conteúdo interno do modal */
-.modal-content {
-background-color: #fff;
-border-radius: 12px;
-padding: 20px; /* Reduzi o padding interno */
-width: 90%;
-max-width: 400px;
-max-height: 90vh; /* altura máxima do modal */
-overflow-y: auto; /* adiciona rolagem vertical se necessário */
-box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-display: flex;
-flex-direction: column;
-align-items: center;
-position: relative;
-font-family: Arial, sans-serif;
-animation: fadeIn 0.3s ease-in-out;
-}
-/* Ícone de informação */
-.modal-content::before {
-content: "ℹ️";
-font-size: 30px; /* Reduzi um pouco o tamanho do ícone */
-margin-bottom: 10px;
-}
-/* Botão de fechar (X) */
-.close-btn {
-position: absolute;
-top: 10px;
-right: 10px;
-background-color: #ff4d4d;
-color: white;
-border: none;
-border-radius: 8px;
-width: 30px; /* Ajustei o tamanho */
-height: 30px; /* Ajustei o tamanho */
-font-size: 16px; /* Ajustei o tamanho da fonte */
-font-weight: bold;
-cursor: pointer;
-display: flex;
-align-items: center;
-justify-content: center;
-padding: 0;
-transition: background-color 0.2s ease;
-}
-.close-btn:hover {
-background-color: #e60000;
-}
-/* Texto dentro do modal */
-#validacao {
-text-align: center;
-margin: 10px 0;
-font-size: 0.9em; /* Ajuste para responsividade */
-color: #333;
-white-space: pre-line; /* Mantém a formatação do texto */
-}
-/* Botão "OK" */
-.btn-ok {
-background-color: #4CAF50;
-color: white;
-border: none;
-border-radius: 6px;
-padding: 10px 20px;
-font-size: 0.9em; /* Ajuste para responsividade */
-cursor: pointer;
-margin-top: 15px;
-width: auto; /* Deixa o botão se ajustar ao conteúdo */
-}
-.btn-ok:hover {
-background-color: #388e3c;
-}
-/* Responsividade para telas menores (celulares) */
-@media (max-width: 480px) {
-.container {
-padding: 15px;
-border-radius: 10px;
-width: 98%; /* Ocupa ainda mais da largura em telas pequenas */
-margin: 15px auto;
-gap: 10px; /* Reduzi o espaçamento entre os elementos */
-}
-h1 {
-font-size: 1.6em;
-margin-bottom: 15px;
-}
-label {
-font-size: 0.9em;
-margin-top: 8px;
-}
-input[type="text"] {
-font-size: 0.95em;
-padding: 8px;
-}
-.input-group {
-flex-direction: column; /* Empilha os botões em telas muito pequenas */
-gap: 8px;
-}
-.input-group button {
-font-size: 0.9em;
-padding: 10px;
-}
-.modal-content {
-width: 95%; /* Modal ocupa mais largura em telas pequenas */
-margin-top: 20vh; /* Ajusta a margem superior para centralizar um pouco mais */
-padding: 15px;
-}
-.close-btn {
-font-size: 20px;
-width: 28px;
-height: 28px;
-}
-#validacao {
-font-size: 0.9em;
-}
-.btn-ok {
-font-size: 0.9em;
-padding: 8px 15px;
-width: 100%; /* O botão OK ocupa toda a largura no modal em telas pequenas */
-}
-}
-/* Animação */
-@keyframes fadeIn {
-from {
-opacity: 0;
-transform: scale(0.95);
-}
-to {
-opacity: 1;
-transform: scale(1);
-}
-}
-#btn-qr {
-background-image: linear-gradient(to bottom, #00acc1, #00838f);
-color: white;
-border: none;
-border-radius: 8px;
-padding: 12px 20px;
-font-size: 16px;
-font-weight: bold;
-cursor: pointer;
-box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-transition: background 0.3s ease, transform 0.2s ease;
-display: flex;
-align-items: center;
-justify-content: center;
-gap: 10px;
-}
-#btn-qr:hover {
-background-image: linear-gradient(to bottom, #00838f, #006064);
-transform: scale(1.03);
-}
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Gerar QR-Code para Certificados - IESPRO</title>
+	<style>
+		:root {
+			--brand-900: #0b3d3a;
+			--brand-700: #0f5c54;
+			--brand-600: #138075;
+			--brand-500: #17a393;
+			--brand-100: #e3f3f0;
 
-</style>
+			--ink: #101828;
+			--ink-soft: #475467;
+			--ink-faint: #98a2b3;
+			--line: #e4e7ec;
+			--surface: #ffffff;
+
+			--sucesso-bg: #ecfdf3;
+			--sucesso-fg: #027a48;
+			--sucesso-line: #abefc6;
+
+			--erro-bg: #fef3f2;
+			--erro-fg: #b42318;
+			--erro-line: #fecdca;
+
+			--radius-lg: 20px;
+			--radius-md: 12px;
+			--sombra-card: 0 24px 48px -20px rgba(11, 61, 58, 0.35), 0 2px 8px rgba(16, 24, 40, 0.08);
+		}
+
+		* {
+			box-sizing: border-box;
+		}
+
+		body {
+			margin: 0;
+			min-height: 100vh;
+			font-family: 'Segoe UI', system-ui, Tahoma, Geneva, Verdana, sans-serif;
+			color: var(--ink);
+			background:
+				radial-gradient(1100px 520px at 50% -10%, rgba(19, 128, 117, 0.16), transparent 60%),
+				linear-gradient(180deg, #f3f6f7 0%, #e7edee 100%);
+		}
+
+		.topbar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 14px 24px;
+			background: linear-gradient(135deg, var(--brand-900), var(--brand-700));
+			color: #fff;
+			box-shadow: 0 2px 10px rgba(11, 61, 58, 0.25);
+		}
+
+		.topbar__brand {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			min-width: 0;
+		}
+
+		.topbar__seal {
+			flex: none;
+			width: 30px;
+			height: 30px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			border-radius: 50%;
+			background: rgba(255, 255, 255, 0.14);
+		}
+
+		.topbar__seal svg {
+			width: 18px;
+			height: 18px;
+			stroke: #fff;
+		}
+
+		.topbar__title {
+			font-weight: 700;
+			letter-spacing: 0.06em;
+			font-size: 0.95em;
+			white-space: nowrap;
+		}
+
+		.topbar__tag {
+			font-size: 0.8em;
+			color: rgba(255, 255, 255, 0.85);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.page {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			padding: 40px 20px 32px;
+			gap: 18px;
+		}
+
+		.card {
+			width: 100%;
+			max-width: 480px;
+			background: var(--surface);
+			border-radius: var(--radius-lg);
+			box-shadow: var(--sombra-card);
+			padding: 32px 28px 28px;
+			display: flex;
+			flex-direction: column;
+			gap: 22px;
+		}
+
+		.card__intro {
+			text-align: center;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.card__eyebrow {
+			margin: 0;
+			font-size: 0.72em;
+			font-weight: 700;
+			letter-spacing: 0.12em;
+			text-transform: uppercase;
+			color: var(--brand-600);
+		}
+
+		.card__intro h1 {
+			margin: 0;
+			font-size: 1.5em;
+			color: var(--ink);
+		}
+
+		.card__intro p {
+			margin: 0;
+			font-size: 0.92em;
+			color: var(--ink-soft);
+			line-height: 1.5;
+		}
+
+		.form {
+			display: flex;
+			flex-direction: column;
+			gap: 16px;
+		}
+
+		.field label {
+			display: block;
+			margin-bottom: 6px;
+			font-size: 0.88em;
+			font-weight: 600;
+			color: var(--ink);
+		}
+
+		.field__control {
+			position: relative;
+			display: flex;
+			align-items: center;
+		}
+
+		.field__icon {
+			position: absolute;
+			left: 14px;
+			display: flex;
+			color: var(--ink-faint);
+			pointer-events: none;
+		}
+
+		.field__icon svg {
+			width: 18px;
+			height: 18px;
+		}
+
+		.field__control input[type="text"] {
+			width: 100%;
+			padding: 12px 40px 12px 42px;
+			border: 1.5px solid var(--line);
+			border-radius: var(--radius-md);
+			font-size: 1em;
+			color: var(--ink);
+			background: #fff;
+			transition: border-color 0.15s ease, box-shadow 0.15s ease;
+		}
+
+		.field__control input[type="text"]::placeholder {
+			color: var(--ink-faint);
+		}
+
+		.field__control input[type="text"]:focus {
+			outline: none;
+			border-color: var(--brand-500);
+			box-shadow: 0 0 0 3px rgba(23, 163, 147, 0.15);
+		}
+
+		.field__clear {
+			position: absolute;
+			right: 8px;
+			width: 26px;
+			height: 26px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			border: none;
+			border-radius: 50%;
+			background: transparent;
+			color: var(--ink-faint);
+			cursor: pointer;
+			transition: background 0.15s ease, color 0.15s ease;
+		}
+
+		.field__clear svg {
+			width: 14px;
+			height: 14px;
+		}
+
+		.field__clear:hover {
+			background: #fee4e2;
+			color: #b42318;
+		}
+
+		.field__hint {
+			display: block;
+			margin-top: 6px;
+			font-size: 0.78em;
+			color: var(--ink-faint);
+		}
+
+		.actions {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 10px;
+		}
+
+		.btn-primary,
+		.btn-secondary,
+		.btn-outline-sucesso {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			border-radius: var(--radius-md);
+			font-size: 0.95em;
+			font-weight: 700;
+			cursor: pointer;
+			transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease, background 0.15s ease;
+		}
+
+		.btn-primary svg,
+		.btn-secondary svg,
+		.btn-outline-sucesso svg {
+			width: 17px;
+			height: 17px;
+		}
+
+		.btn-primary {
+			flex: 1 1 220px;
+			padding: 13px 16px;
+			border: none;
+			background: linear-gradient(135deg, var(--brand-600), var(--brand-900));
+			color: #fff;
+			box-shadow: 0 10px 20px -8px rgba(11, 61, 58, 0.55);
+		}
+
+		.btn-primary:hover {
+			filter: brightness(1.06);
+			transform: translateY(-1px);
+		}
+
+		.btn-primary:active {
+			transform: translateY(0);
+			filter: brightness(0.97);
+		}
+
+		.btn-secondary {
+			flex: 1 1 160px;
+			padding: 12px 16px;
+			background: #fff;
+			color: var(--brand-700);
+			border: 1.5px solid var(--brand-500);
+		}
+
+		.btn-secondary:hover {
+			background: var(--brand-100);
+		}
+
+		.btn-outline-sucesso {
+			width: 100%;
+			padding: 12px 16px;
+			background: #fff;
+			color: var(--sucesso-fg);
+			border: 1.5px solid var(--sucesso-line);
+		}
+
+		.btn-outline-sucesso:hover {
+			background: var(--sucesso-bg);
+		}
+
+		.card__note {
+			display: flex;
+			align-items: flex-start;
+			gap: 8px;
+			margin: 0;
+			font-size: 0.85em;
+			color: var(--ink-faint);
+			line-height: 1.5;
+		}
+
+		.card__note svg {
+			flex: none;
+			width: 15px;
+			height: 15px;
+			margin-top: 1px;
+			color: var(--brand-500);
+		}
+
+		.alert-banner {
+			display: flex;
+			align-items: flex-start;
+			gap: 10px;
+			padding: 12px 14px;
+			border-radius: var(--radius-md);
+			background: var(--erro-bg);
+			color: var(--erro-fg);
+			border: 1px solid var(--erro-line);
+			font-size: 0.88em;
+			font-weight: 600;
+			line-height: 1.4;
+		}
+
+		.alert-banner svg {
+			flex: none;
+			width: 18px;
+			height: 18px;
+			margin-top: 1px;
+		}
+
+		.qr-panel {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 12px;
+			padding: 22px;
+			border-radius: var(--radius-md);
+			background: var(--brand-100);
+			border: 1.5px dashed var(--brand-500);
+			text-align: center;
+		}
+
+		.qr-panel__placeholder {
+			margin: 0;
+			font-size: 0.85em;
+			color: var(--ink-faint);
+		}
+
+		.qr-panel h6 {
+			margin: 0;
+			font-size: 0.78em;
+			font-weight: 700;
+			letter-spacing: 0.06em;
+			text-transform: uppercase;
+			color: var(--brand-700);
+		}
+
+		.qr-panel img {
+			border-radius: 10px;
+			background: #fff;
+			padding: 10px;
+			box-shadow: 0 8px 20px -10px rgba(11, 61, 58, 0.4);
+		}
+
+		.page__footer {
+			margin: 0;
+			max-width: 480px;
+			text-align: center;
+			font-size: 0.78em;
+			color: var(--ink-faint);
+			line-height: 1.5;
+		}
+
+		.page__credit {
+			margin: 10px 0 0;
+			max-width: 480px;
+			text-align: center;
+			font-size: 0.7em;
+			color: var(--ink-faint);
+			opacity: 0.8;
+			line-height: 1.5;
+		}
+
+		/* Modal */
+		.modal {
+			display: none;
+			position: fixed;
+			inset: 0;
+			background: rgba(16, 24, 40, 0.55);
+			backdrop-filter: blur(2px);
+			justify-content: center;
+			align-items: center;
+			padding: 20px;
+			z-index: 9999;
+		}
+
+		.modal__panel {
+			position: relative;
+			width: 100%;
+			max-width: 400px;
+			max-height: 90vh;
+			overflow-y: auto;
+			background: var(--surface);
+			border-radius: var(--radius-lg);
+			border-top: 5px solid var(--erro-fg);
+			box-shadow: 0 24px 60px -16px rgba(16, 24, 40, 0.45);
+			padding: 30px 26px 26px;
+			animation: modalIn 0.22s ease-out;
+		}
+
+		.modal__close {
+			position: absolute;
+			top: 14px;
+			right: 14px;
+			width: 30px;
+			height: 30px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			border: none;
+			border-radius: 8px;
+			background: #fee4e2;
+			color: #b42318;
+			cursor: pointer;
+			transition: background 0.15s ease;
+		}
+
+		.modal__close svg {
+			width: 15px;
+			height: 15px;
+		}
+
+		.modal__close:hover {
+			background: #fecdca;
+		}
+
+		.result-icon {
+			width: 56px;
+			height: 56px;
+			margin: 0 auto 14px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			border-radius: 50%;
+			background: var(--erro-bg);
+			color: var(--erro-fg);
+		}
+
+		.result-icon svg {
+			width: 30px;
+			height: 30px;
+		}
+
+		.result-title {
+			margin: 0 0 8px;
+			text-align: center;
+			font-size: 1.15em;
+			color: var(--ink);
+		}
+
+		.result-body {
+			text-align: center;
+			font-size: 0.92em;
+			color: var(--ink-soft);
+			line-height: 1.55;
+		}
+
+		.result-body p {
+			margin: 0;
+		}
+
+		.modal__actions {
+			margin-top: 20px;
+		}
+
+		@keyframes modalIn {
+			from {
+				opacity: 0;
+				transform: translateY(8px) scale(0.98);
+			}
+			to {
+				opacity: 1;
+				transform: translateY(0) scale(1);
+			}
+		}
+
+		/* Toast de cópia */
+		.toast {
+			position: fixed;
+			right: 20px;
+			bottom: 20px;
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			padding: 12px 16px;
+			border-radius: var(--radius-md);
+			background: var(--sucesso-fg);
+			color: #fff;
+			font-size: 0.9em;
+			font-weight: 600;
+			box-shadow: 0 10px 25px -10px rgba(2, 122, 72, 0.6);
+			opacity: 0;
+			transform: translateY(10px);
+			pointer-events: none;
+			transition: opacity 0.2s ease, transform 0.2s ease;
+			z-index: 9999;
+		}
+
+		.toast--visivel {
+			opacity: 1;
+			transform: translateY(0);
+			pointer-events: auto;
+		}
+
+		.toast svg {
+			width: 17px;
+			height: 17px;
+			flex: none;
+		}
+
+		.toast__fechar {
+			background: transparent;
+			border: none;
+			color: rgba(255, 255, 255, 0.85);
+			cursor: pointer;
+			display: flex;
+			padding: 2px;
+		}
+
+		.toast__fechar svg {
+			width: 14px;
+			height: 14px;
+		}
+
+		@media (max-width: 480px) {
+			.topbar {
+				padding: 12px 16px;
+			}
+
+			.card {
+				padding: 26px 20px 22px;
+				border-radius: 16px;
+			}
+
+			.modal__panel {
+				padding: 24px 18px 20px;
+			}
+
+			.btn-primary,
+			.btn-secondary {
+				flex: 1 1 100%;
+			}
+		}
+	</style>
 </head>
-<body class="bg-light">
+<body>
+	<div class="topbar">
+		<div class="topbar__brand">
+			<span class="topbar__seal">
+				<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v6c0 5 3.3 8.3 7.5 9.5 4.2-1.2 7.5-4.5 7.5-9.5V6L12 3Z"/><path d="m9 12.3 2.1 2.1L15.3 10"/></svg>
+			</span>
+			<span class="topbar__title">IESPRO</span>
+		</div>
+		<span class="topbar__tag">Geração de Código de Validação</span>
+	</div>
 
-<div class="container py-5">
-     <div class="card shadow-lg">
-         <div class="card-body">
-             <h2 class="card-title text-center mb-4">Instituto Estadual de Educação em Saúde Pública de Rondônia (Iespro)</h3>
-             <h3 class="card-title text-center mb-4">Geração de código de validação</h3>
-             <form id="formCriptografia">
-             
-            <div class="mb-3">
-                <label for="curso" class="form-label">Nome do curso</label> 
-                 <input type="text" id="curso" class="form-control"placeholder="Informe o curso" />
-            </div>
-            <div id="caixaMensagem" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 9999;">
-                <div style="background: white; padding: 20px; border-radius: 10px; max-width: 400px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.3);">
-                    <p id="mensagemTexto" style="margin-bottom: 20px;"></p>
-                    <button onclick="fecharCaixaMensagem()" style="padding: 8px 16px; background-color: #007BFF; color: white; border: none; border-radius: 5px; cursor: pointer;">OK</button>
-                </div>
-            </div>
-            
-            <div class="input-group">
-                 <label for="data_digitada" class="form-label">Data (DD/MM/AAAA)</label>
-                 <input type="text" id="data_digitada" class="form-control" inputmode="numeric" pattern="\d{2}/\d{2}/\d{4}" maxlength="10" placeholder="dd/mm/aaaa" required />
-                 <button class="btn-limpar" id="limparDataBtn" onclick="limparData()">Limpar</button>
-            </div>
-            
-            <div class="input-group">
-                 <label for="hora_digitada" class="form-label">Hora (HH:MM:SS)</label>
-                 <input type="text" id="hora_digitada" class="form-control" inputmode="numeric" pattern="\d{2}:\d{2}:\d{2}" maxlength="8" placeholder="hh:mm:ss" required />
-                 <button class="btn-limpar" id="limparHoraBtn" onclick="limparHora()">Limpar</button>
-            </div>
-            
-        </div>
-        
-        <div id="myModal" onclick="fecharModal()">
-            <div class="modal-content" onclick="event.stopPropagation()">
-                <button class="close-btn" onclick="fecharModal()">X</button>
-                <div id="validacao"></div>
-                <button class="btn-ok" onclick="fecharModal()">OK</button>
-            </div>
-        </div>
+	<main class="page">
+		<section class="card">
+			<div class="card__intro">
+				<p class="card__eyebrow">Instituto Estadual de Educação em Saúde Pública de Rondônia</p>
+				<h1>Gerar código de validação</h1>
+				<p>Informe o curso, a data e a hora de emissão para gerar o código e o QR Code de validação do certificado.</p>
+			</div>
 
-        <script>
-            // Máscara de data: dd/mm/aaaa
-            document.getElementById('data_digitada').addEventListener('input', function(e) {
-                let v = e.target.value.replace(/\D/g, '').slice(0, 8); // Remove não-dígitos e limita a 8
-                if (v.length >= 5) {
-                e.target.value = v.replace(/(\d{2})(\d{2})(\d{1,4})/, '$1/$2/$3');
-                } else if (v.length >= 3) {
-                e.target.value = v.replace(/(\d{2})(\d{1,2})/, '$1/$2');
-                } else {
-                e.target.value = v;
-                }
-            });
-    
-            // Máscara de hora: hh:mm:ss
-            document.getElementById('hora_digitada').addEventListener('input', function(e) {
-                let v = e.target.value.replace(/\D/g, '').slice(0, 6); // Máximo 6 dígitos
-                if (v.length >= 5) {
-                e.target.value = v.replace(/(\d{2})(\d{2})(\d{1,2})/, '$1:$2:$3');
-                } else if (v.length >= 3) {
-                e.target.value = v.replace(/(\d{2})(\d{1,2})/, '$1:$2');
-                } else {
-                e.target.value = v;
-                }
-            });
-        </script>
-        
-<div class="d-flex flex-wrap gap-2 mb-4">
-    <button type="button" class="btn btn-primary" onclick="GerarCodValid()">Gerar código de validação</button>
-    <button type="button" class="btn btn-secondary" onclick="UpdateDataHora()">Hora Atual</button>
-    <button type="button" class="btn btn-outline-success ms-auto" id="copy_code" onclick="copiarCodigo()">Copiar Código</button>
-    <h6 id="info_gerar_codigo" class="card-title text-center mb-4">Clique em "Gerar" para obter o código.</h6>
+			<div class="form" id="formCriptografia">
+				<div class="field">
+					<label for="curso">Nome do curso</label>
+					<div class="field__control">
+						<span class="field__icon">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H18a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 17.5v-12Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H19"/></svg>
+						</span>
+						<input type="text" id="curso" placeholder="Informe o curso" autocomplete="off" />
+						<button type="button" class="field__clear" aria-label="Limpar curso" onclick="limparCurso()">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+						</button>
+					</div>
+				</div>
 
-    </div>
-        </form>
-            <div id="error-message-container"></div>
-             <!-- Título para o QR Code -->
-            <h6 id="titulo-qrcode" class="fw-normal text-center" style="display:none;">Código de validação atual</h6>
-            <div id="qrcode"> <img id="qrImage" src="" style="display: none;" /> </div>
-         <!-- Botão para baixar o QR Code -->
-         <a id="downloadQrBtn" class="validation-button" style="display:none;" download="qrcode.png">Baixar QR Code</a>
-         <div id="github-link-container"></div>
-        </div>
-        </div>
-        </div>
-        <textarea id="clipboard-area" style="position:absolute; left:-9999px;"></textarea>
-        <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 9999">
-        <div id="toast-copiado" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="d-flex">
-                <div class="toast-body">Código copiado com sucesso!</div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
-            </div>
-        </div>
-    </div>
+				<div class="field">
+					<label for="data_digitada">Data de emissão</label>
+					<div class="field__control">
+						<span class="field__icon">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="7.5" y1="2.5" x2="7.5" y2="6.5"/><line x1="16.5" y1="2.5" x2="16.5" y2="6.5"/></svg>
+						</span>
+						<input type="text" id="data_digitada" inputmode="numeric" pattern="\d{2}/\d{2}/\d{4}" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" required />
+						<button type="button" class="field__clear" aria-label="Limpar data" id="limparDataBtn" onclick="limparData()">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+						</button>
+					</div>
+					<span class="field__hint">Formato: DD/MM/AAAA</span>
+				</div>
 
- <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
- 
-     <script>
-             const base62chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-             const limite_caracteres_curso = 100;
-             let ja_gerou_qrcode = false;
-             document.getElementById("curso").maxLength = limite_caracteres_curso; 
-             
-             function aplicarMascaraDataHora() {
-                 const dataInput = document.getElementById('data_digitada');
-                 const horaInput = document.getElementById('hora_digitada');
-                 
-                 dataInput.addEventListener('input', () => {
-                 let valor = dataInput.value.replace(/\D/g, '');
-                 if (valor.length >= 3 && valor.length <= 4)
-                 valor = valor.slice(0, 2) + '/' + valor.slice(2);
-                 else if (valor.length > 4)
-                 valor = valor.slice(0, 2) + '/' + valor.slice(2, 4) + '/' + valor.slice(4, 8);
-                 dataInput.value = valor;
-                 });
-                 
-                 horaInput.addEventListener('input', () => {
-                 let valor = horaInput.value.replace(/\D/g, '');
-                 if (valor.length >= 3 && valor.length <= 4)
-                 valor = valor.slice(0, 2) + ':' + valor.slice(2);
-                 else if (valor.length > 4)
-                 valor = valor.slice(0, 2) + ':' + valor.slice(2, 4) + ':' + valor.slice(4, 6);
-                 horaInput.value = valor;
-                 });
-             }
-             
-             
-             
-             function toBase62(num) { //início da função toBase62
-                 if (num === 0) return '0';
-                 let base62 = '';
-                 while (num > 0) {
-                 base62 = base62chars[num % 62] + base62;
-                 num = Math.floor(num / 62);
-                 }
-                 return base62;
-             }
-             
-             
-             function completarComEspacos(texto, tam) {
-                 return texto.padEnd(tam, ' ');
-             }
-             
-             function randomize(range) {
-                 return Math.floor(Math.random() * range);
-             }
-             
-             function toChar(num) {
-                 return String.fromCharCode(num);
-             }
-             
-             function CompletarComEspaco(texto, qtd) {
-                 return texto.padEnd(qtd, ' ');
-             }
-             function CompletarComZero_inicio(texto, qtd) {
-                 return texto.padStart(qtd, '0');
-             } 
-             function CompletarComCaractere(texto, qtd) {
-                 const tam_texto = texto.length;
-                 const faltam = qtd - tam_texto;
-                 
-                 if (faltam < 0) {
-                 return texto;
-                 } else {
-                 let complemento = '';
-                 for (let i = 0; i < faltam; i++) {
-                 const charCode = 65 + randomize(26); 
-                 complemento += String.fromCharCode(charCode); // Converte para caractere
-                 }
-                 return texto + complemento;
-                 }
-             }
-             
-             function toCharCodesBase62(texto) {
-                 let resultado = '';
-                 for (let i = 0; i < texto.length; i++) {
-                 const code = texto.charCodeAt(i);
-                 resultado += toBase62(code).padStart(2, '0');
-                 resultado += toBase62(code + 1).padStart(2, '0');
-                 }
-                 
-                 return resultado;
-             }
-             
-            function preencherDataHora(gerar) {
-                 const agora = new Date();
-                 const dia = String(agora.getDate()).padStart(2, '0');
-                 const mes = String(agora.getMonth() + 1).padStart(2, '0');
-                 const ano = agora.getFullYear();
-                 const horaAtual = String(agora.getHours()).padStart(2, '0');
-                 const minuto = String(agora.getMinutes()).padStart(2, '0');
-                 const segundo = String(agora.getSeconds()).padStart(2, '0');
-                
-                 document.getElementById('data_digitada').value = `${dia}/${mes}/${ano}`;
-                 document.getElementById('hora_digitada').value = `${horaAtual}:${minuto}:${segundo}`;
-                
-                 if (gerar === true && ja_gerou_qrcode===true) {
-                 const curso = document.getElementById("curso").value.trim();
-                 const data = document.getElementById("data_digitada").value.trim();
-                 const hora = document.getElementById("hora_digitada").value.trim();
-                
-                 // Verifica se todos os campos têm algum valor após remover espaços em branco
-                 if (curso.length > 0 && data.length > 0 && hora.length > 0) {
-                 GerarCodValid();
-                 }
-                 }
-            }
-             function UpdateDataHora(){
-                 const curso = document.getElementById("curso").value.trim(); 
-                 preencherDataHora(!(!curso));
-             }
-             
-             function displayErrorMessage(message) {
-                 document.getElementById('error-message-container').innerHTML = `<div class="alert alert-danger d-flex align-items-center" role="alert">
-                 <span class="me-2">⚠️</span> ${message}
-                 </div>`;
-             }
-             
-             
-            
-             function GerarCodValid() {
-                 const curso = document.getElementById("curso").value.trim(); 
-                 const data = document.getElementById("data_digitada").value.trim();
-                 const hora = document.getElementById("hora_digitada").value.trim();
-                 const validacao = document.getElementById("validacao");
-                 
-                 const dataPattern = /^\d{2}\/\d{2}\/\d{4}$/;
-                 const horaPattern = /^\d{2}:\d{2}:\d{2}$/;
-                 
-                 if (!curso || !data || !hora) {
-                     validacao.className = "invalido";
-                     // Verifica se todos os campos têm algum valor após remover espaços em branco
-                     let info = "";
-                     if (curso.length === 0) {
-                         info = "Informe o nome do curso.";
-                     } 
-                     else if (data.length === 0) {
-                         info = "Informe a data do curso.";
-                     } 
-                     else if (hora.length === 0) {
-                         info = "Informe a hora do curso.";
-                     } 
-                         validacao.innerText = "❌ " + info;
-                         abrirModal();
-                         return;
-                     }
-                 
-                     if (!dataPattern.test(data)) {
-                         displayErrorMessage('Formato de data inválido. Use DD/MM/AAAA.');
-                         return;
-                     }
-                     
-                     if (!horaPattern.test(hora)) {
-                         displayErrorMessage('Formato de hora inválido. Use HH:MM:SS.');
-                         return;
-                     }
-                 
-                    const [dia, mes, ano] = data.split('/').map(Number);
-                    const [hh, mm, ss] = hora.split(':').map(Number);
-                     
-                    const encData = CompletarComZero_inicio(toBase62(ano * 32 * 32 + mes * 32 + dia), 5);
-                    const encHora = CompletarComZero_inicio(toBase62(hh * 60 * 60 + mm * 60 + ss), 5);
-                     
-                    const len_curso = curso.length + 100; // Calcula o comprimento da string curso
-                     
-                    const string_len_curso = String(len_curso);
-                    const cursoBase62 = toCharCodesBase62(CompletarComCaractere(curso, limite_caracteres_curso));
-                    //const codigoFinal = `${encData}.${encHora}.${cursoBase62}${alunoBase62}.${string_len_curso}.${string_len_aluno}`;
-                    const codigoFinal = `${encData}.${encHora}.${cursoBase62}.${string_len_curso}.${limite_caracteres_curso}`; //só o curso, sem o aluno
-                     
-                    let site_alvo = "https://code-prog-sys-ia.github.io/iespro-valid-curso-auto/";
-                    let conecta = "?id=";
-                    let gera_html = site_alvo + conecta + codigoFinal;
-                    ja_gerou_qrcode = true;
-                    MostrarElemento(false); //função que oculta o campo
-                    document.getElementById('clipboard-area').value = gera_html;
-                     
-                    const qrImage = document.getElementById('qrImage');
-                    qrImage.src = 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data='
-                     + encodeURIComponent(gera_html)
-                     + '&color=000001&bgcolor=FFFFFF'; //cor do qrcode para download
+				<div class="field">
+					<label for="hora_digitada">Hora de emissão</label>
+					<div class="field__control">
+						<span class="field__icon">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+						</span>
+						<input type="text" id="hora_digitada" inputmode="numeric" pattern="\d{2}:\d{2}:\d{2}" maxlength="8" placeholder="hh:mm:ss" autocomplete="off" required />
+						<button type="button" class="field__clear" aria-label="Limpar hora" id="limparHoraBtn" onclick="limparHora()">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+						</button>
+					</div>
+					<span class="field__hint">Formato: HH:MM:SS</span>
+				</div>
 
-                    document.getElementById('titulo-qrcode').style.display = 'block';
-                    qrImage.style.display = 'block';
-                    
-                    MostrarElemento(true, "copy_code");
-                    
-                    MostrarElemento(false, "info_gerar_codigo");
-             } 
-             
-             
-             function copiarCodigo() {
-                 const area = document.getElementById('clipboard-area');
-                 area.select();
-                 document.execCommand('copy');
-                 
-                 const toastElement = document.getElementById('toast-copiado');
-                 const toast = new bootstrap.Toast(toastElement);
-                 toast.show();
-                 }
-                 function MostrarElemento(exibir, elementoId) {
-                 const elemento = document.getElementById(elementoId);
-                 if (elemento) {
-                 elemento.style.display = exibir ? "block" : "none";
-                 }
-             } 
-             
-             //Limpar mensagem de erro "Informe o curso"
-             function clearErrorMessage(elementoId) {
-                 const elemento = document.getElementById(elementoId);
-                 if (elemento) {
-                 elemento.innerHTML = '';
-                 } else {
-                 console.error(`Elemento com o ID "${elementoId}" não encontrado.`);
-                 }
-             } 
-             
-            function limparData() {
-                document.getElementById("data_digitada").value = "";
-            }
-    
-            function limparHora() {
-                document.getElementById("hora_digitada").value = "";
-            }
-    
-            function abrirModal() {
-                const modal = document.getElementById("myModal");
-                modal.style.display = "flex";
-            }
-    
-            function fecharModal() {
-                const modal = document.getElementById("myModal");
-                modal.style.display = "none";
-            }
-    
-            function exibirCaixaMensagem(mensagem) {
-                const caixa = document.getElementById("caixaMensagem");
-                const texto = document.getElementById("mensagemTexto");
-                texto.innerText = mensagem;
-                caixa.style.display = "flex";
-            }
+				<div class="actions">
+					<button type="button" class="btn-primary" onclick="GerarCodValid()">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v6c0 5 3.3 8.3 7.5 9.5 4.2-1.2 7.5-4.5 7.5-9.5V6L12 3Z"/><path d="m9 12.3 2.1 2.1L15.3 10"/></svg>
+						Gerar código de validação
+					</button>
+					<button type="button" class="btn-secondary" onclick="UpdateDataHora()">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+						Hora atual
+					</button>
+				</div>
 
-            function fecharCaixaMensagem() {
-                const caixa = document.getElementById("caixaMensagem");
-                caixa.style.display = "none";
-            }
-             
-            
-             function Colorir_Botao(id_botao, cor) {
-                 const botao = document.getElementById(id_botao);
-                 if (botao) {
-                 botao.style.backgroundColor = cor;
-                 } else {
-                 console.error(`Botão com o ID "${id_botao}" não encontrado.`);
-                 }
-             } 
-             
-             window.onload = function () {
-                 preencherDataHora(false);
-                 MostrarElemento(false, "error-message-container");
-                 MostrarElemento(false, "codigo-validacao");
-                 MostrarElemento(false, "copy_code");
-                 MostrarElemento(true, "info_gerar_codigo");
-                 clearErrorMessage("codigo-validacao");
-                 clearErrorMessage("error-message-container");
-                 aplicarMascaraDataHora();
-                 let cor = "#8a6e69";
-                 Colorir_Botao("limparDataBtn", cor);
-                 Colorir_Botao("limparHoraBtn", cor);
-             };
-     </script>
+				<p class="card__note" id="info_gerar_codigo">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="10.5" x2="12" y2="16"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg>
+					Clique em "Gerar código de validação" para obter o código.
+				</p>
+
+				<div id="error-message-container"></div>
+
+				<button type="button" class="btn-outline-sucesso" id="copy_code" style="display:none;" onclick="copiarCodigo()">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M5 15.5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5"/></svg>
+					Copiar código
+				</button>
+
+				<div class="qr-panel">
+					<p class="qr-panel__placeholder" id="qrPlaceholder">O código e o QR Code aparecerão aqui depois de gerados.</p>
+					<h6 id="titulo-qrcode" style="display:none;">Código de validação atual</h6>
+					<div id="qrcode"><img id="qrImage" src="" style="display:none;" alt="QR Code de validação" /></div>
+				</div>
+			</div>
+		</section>
+
+		<p class="page__footer">Ferramenta interna de geração de código de validação de certificados</p>
+		<p class="page__credit">Desenvolvido por Moisés Lobo D'Almada Alves Pereira<br>Iespro-EaD, todos os direitos reservados.</p>
+	</main>
+
+	<div id="myModal" class="modal" onclick="fecharModal()">
+		<div class="modal__panel" onclick="event.stopPropagation()">
+			<button class="modal__close" onclick="fecharModal()" aria-label="Fechar">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+			</button>
+			<div id="validacao"></div>
+			<div class="modal__actions">
+				<button type="button" class="btn-primary" onclick="fecharModal()">Entendi</button>
+			</div>
+		</div>
+	</div>
+
+	<textarea id="clipboard-area" style="position:absolute; left:-9999px;"></textarea>
+
+	<div class="toast" id="toast-copiado">
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.3"/><path d="m8 12.3 2.6 2.6L16.4 9.4"/></svg>
+		<span id="toast-copiado-texto">Código copiado com sucesso!</span>
+		<button type="button" class="toast__fechar" aria-label="Fechar aviso" onclick="fecharToast()">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+		</button>
+	</div>
+
+	<script>
+		const base62chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+		const limite_caracteres_curso = 100;
+		let ja_gerou_qrcode = false;
+		document.getElementById("curso").maxLength = limite_caracteres_curso;
+
+		const ICONE_ERRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.3"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>';
+
+		// Máscaras (um único mecanismo, aplicado uma vez)
+		function mascaraData(input) {
+			let valor = input.value.replace(/\D/g, '').slice(0, 8);
+			if (valor.length >= 5) {
+				valor = valor.replace(/(\d{2})(\d{2})(\d{1,4})/, '$1/$2/$3');
+			} else if (valor.length >= 3) {
+				valor = valor.replace(/(\d{2})(\d{1,2})/, '$1/$2');
+			}
+			input.value = valor;
+		}
+
+		function mascaraHora(input) {
+			let valor = input.value.replace(/\D/g, '').slice(0, 6);
+			if (valor.length >= 5) {
+				valor = valor.replace(/(\d{2})(\d{2})(\d{1,2})/, '$1:$2:$3');
+			} else if (valor.length >= 3) {
+				valor = valor.replace(/(\d{2})(\d{1,2})/, '$1:$2');
+			}
+			input.value = valor;
+		}
+
+		document.getElementById('data_digitada').addEventListener('input', function () {
+			mascaraData(this);
+		});
+		document.getElementById('hora_digitada').addEventListener('input', function () {
+			mascaraHora(this);
+		});
+
+		function toBase62(num) {
+			if (num === 0) return '0';
+			let base62 = '';
+			while (num > 0) {
+				base62 = base62chars[num % 62] + base62;
+				num = Math.floor(num / 62);
+			}
+			return base62;
+		}
+
+		function randomize(range) {
+			return Math.floor(Math.random() * range);
+		}
+
+		function CompletarComZero_inicio(texto, qtd) {
+			return texto.padStart(qtd, '0');
+		}
+
+		function CompletarComCaractere(texto, qtd) {
+			const tam_texto = texto.length;
+			const faltam = qtd - tam_texto;
+
+			if (faltam < 0) {
+				return texto;
+			} else {
+				let complemento = '';
+				for (let i = 0; i < faltam; i++) {
+					const charCode = 65 + randomize(26);
+					complemento += String.fromCharCode(charCode);
+				}
+				return texto + complemento;
+			}
+		}
+
+		function toCharCodesBase62(texto) {
+			let resultado = '';
+			for (let i = 0; i < texto.length; i++) {
+				const code = texto.charCodeAt(i);
+				resultado += toBase62(code).padStart(2, '0');
+				resultado += toBase62(code + 1).padStart(2, '0');
+			}
+			return resultado;
+		}
+
+		function preencherDataHora(gerar) {
+			const agora = new Date();
+			const dia = String(agora.getDate()).padStart(2, '0');
+			const mes = String(agora.getMonth() + 1).padStart(2, '0');
+			const ano = agora.getFullYear();
+			const horaAtual = String(agora.getHours()).padStart(2, '0');
+			const minuto = String(agora.getMinutes()).padStart(2, '0');
+			const segundo = String(agora.getSeconds()).padStart(2, '0');
+
+			document.getElementById('data_digitada').value = `${dia}/${mes}/${ano}`;
+			document.getElementById('hora_digitada').value = `${horaAtual}:${minuto}:${segundo}`;
+
+			if (gerar === true && ja_gerou_qrcode === true) {
+				const curso = document.getElementById("curso").value.trim();
+				const data = document.getElementById("data_digitada").value.trim();
+				const hora = document.getElementById("hora_digitada").value.trim();
+
+				if (curso.length > 0 && data.length > 0 && hora.length > 0) {
+					GerarCodValid();
+				}
+			}
+		}
+
+		function UpdateDataHora() {
+			const curso = document.getElementById("curso").value.trim();
+			preencherDataHora(!(!curso));
+		}
+
+		function displayErrorMessage(message) {
+			document.getElementById('error-message-container').innerHTML =
+				'<div class="alert-banner">' +
+					'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M10.3 3.9 2 18a1.5 1.5 0 0 0 1.3 2.2h17.4A1.5 1.5 0 0 0 22 18L13.7 3.9a1.5 1.5 0 0 0-2.6 0Z"/><circle cx="12" cy="16.5" r="0.9" fill="currentColor" stroke="none"/></svg>' +
+					'<span>' + message + '</span>' +
+				'</div>';
+		}
+
+		function mostrarErroModal(titulo, mensagem) {
+			const corpo = document.getElementById("validacao");
+			corpo.innerHTML =
+				'<div class="result-icon">' + ICONE_ERRO + '</div>' +
+				'<h2 class="result-title">' + titulo + '</h2>' +
+				'<div class="result-body"><p>' + mensagem + '</p></div>';
+			abrirModal();
+		}
+
+		function GerarCodValid() {
+			const curso = document.getElementById("curso").value.trim();
+			const data = document.getElementById("data_digitada").value.trim();
+			const hora = document.getElementById("hora_digitada").value.trim();
+
+			document.getElementById('error-message-container').innerHTML = '';
+
+			const dataPattern = /^\d{2}\/\d{2}\/\d{4}$/;
+			const horaPattern = /^\d{2}:\d{2}:\d{2}$/;
+
+			if (!curso || !data || !hora) {
+				let info = "";
+				if (curso.length === 0) {
+					info = "Informe o nome do curso.";
+				} else if (data.length === 0) {
+					info = "Informe a data do curso.";
+				} else if (hora.length === 0) {
+					info = "Informe a hora do curso.";
+				}
+				mostrarErroModal("Dados incompletos", info);
+				return;
+			}
+
+			if (!dataPattern.test(data)) {
+				displayErrorMessage('Formato de data inválido. Use DD/MM/AAAA.');
+				return;
+			}
+
+			if (!horaPattern.test(hora)) {
+				displayErrorMessage('Formato de hora inválido. Use HH:MM:SS.');
+				return;
+			}
+
+			const [dia, mes, ano] = data.split('/').map(Number);
+			const [hh, mm, ss] = hora.split(':').map(Number);
+
+			const encData = CompletarComZero_inicio(toBase62(ano * 32 * 32 + mes * 32 + dia), 5);
+			const encHora = CompletarComZero_inicio(toBase62(hh * 60 * 60 + mm * 60 + ss), 5);
+
+			const len_curso = curso.length + 100;
+
+			const string_len_curso = String(len_curso);
+			const cursoBase62 = toCharCodesBase62(CompletarComCaractere(curso, limite_caracteres_curso));
+			const codigoFinal = `${encData}.${encHora}.${cursoBase62}.${string_len_curso}.${limite_caracteres_curso}`;
+
+			let site_alvo = "https://code-prog-sys-ia.github.io/iespro-valid-curso-auto/";
+			let conecta = "?id=";
+			let gera_html = site_alvo + conecta + codigoFinal;
+			ja_gerou_qrcode = true;
+			document.getElementById('clipboard-area').value = gera_html;
+
+			const qrImage = document.getElementById('qrImage');
+			qrImage.src = 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data='
+				+ encodeURIComponent(gera_html)
+				+ '&color=000001&bgcolor=FFFFFF';
+
+			document.getElementById('qrPlaceholder').style.display = 'none';
+			document.getElementById('titulo-qrcode').style.display = 'block';
+			qrImage.style.display = 'block';
+
+			MostrarElemento(true, "copy_code");
+			MostrarElemento(false, "info_gerar_codigo");
+		}
+
+		function copiarCodigo() {
+			const area = document.getElementById('clipboard-area');
+			area.select();
+			document.execCommand('copy');
+			mostrarToast('Código copiado com sucesso!');
+		}
+
+		function MostrarElemento(exibir, elementoId) {
+			const elemento = document.getElementById(elementoId);
+			if (elemento) {
+				elemento.style.display = exibir ? "flex" : "none";
+			}
+		}
+
+		function limparCurso() {
+			document.getElementById("curso").value = "";
+			document.getElementById("curso").focus();
+		}
+
+		function limparData() {
+			document.getElementById("data_digitada").value = "";
+			document.getElementById("data_digitada").focus();
+		}
+
+		function limparHora() {
+			document.getElementById("hora_digitada").value = "";
+			document.getElementById("hora_digitada").focus();
+		}
+
+		function abrirModal() {
+			document.getElementById("myModal").style.display = "flex";
+		}
+
+		function fecharModal() {
+			document.getElementById("myModal").style.display = "none";
+		}
+
+		let toastTimeoutId = null;
+		function mostrarToast(mensagem) {
+			const toast = document.getElementById('toast-copiado');
+			document.getElementById('toast-copiado-texto').textContent = mensagem;
+			toast.classList.add('toast--visivel');
+			clearTimeout(toastTimeoutId);
+			toastTimeoutId = setTimeout(fecharToast, 3000);
+		}
+
+		function fecharToast() {
+			document.getElementById('toast-copiado').classList.remove('toast--visivel');
+			clearTimeout(toastTimeoutId);
+		}
+
+		window.onload = function () {
+			preencherDataHora(false);
+			MostrarElemento(false, "copy_code");
+		};
+	</script>
 </body>
 </html>
