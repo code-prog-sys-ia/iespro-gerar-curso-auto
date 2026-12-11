@@ -792,6 +792,10 @@ Lógica de geração do código/QR mantida sem alterações.
 		}
 		.picker-close:focus-visible {outline-color:#b4eaff;}
 
+	
+		/* Data editorial da última alteração, discreta e legível em ambos os temas. */
+		.card__updated {margin:-7px 0 0;text-align:center;color:var(--ink-faint);font-size:.72rem;line-height:1.45;font-weight:500;letter-spacing:.015em;}
+
 	</style>
 <script>
 		try { document.documentElement.dataset.theme = localStorage.getItem('iespro-certificados-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (_) {}
@@ -889,6 +893,7 @@ Lógica de geração do código/QR mantida sem alterações.
 					<div id="qrcode"><img id="qrImage" src="" style="display:none;" alt="QR Code de validação" /></div>
 				</div>
 			</div>
+			<p class="card__updated">Última atualização: <time datetime="2026-12-11">11/12/2026</time></p>
 		</section>
 
 		<p class="page__footer">Ferramenta interna de geração de código de validação de certificados</p>
